@@ -1,0 +1,63 @@
+"""Open the RØDE only while another process reads BlackHole."""
+import ctypes
+import logging
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+import time
+
+log = logging.getLogger('Desk Mic')
+log.setLevel(logging.INFO)
+logfile = Path.home() / 'Library' / 'Logs' / 'Desk Mic' / 'service.log'
+handler = RotatingFileHandler(logfile, maxBytes=262144, backupCount=1)
+handler.setFormatter(logging.Formatter('%(asctime)s %(message)s'))
+log.addHandler(handler)
+
+from combined_mic import run
+
+native = ctypes.CDLL(None)
+needed = native.deskMicNeeded
+permission = native.deskMicPermission
+needed.argtypes = permission.argtypes = []
+needed.restype = permission.restype = ctypes.c_int
+IDLE_GRACE = 2.0
+
+
+def supervise():
+    log.info('Waiting for a BlackHole input client')
+    last_permission = None
+    while True:
+        if not needed():
+            time.sleep(.3)
+            continue
+
+        state = permission()
+        if state != last_permission:
+            log.info('Microphone permission: %s', {0:'waiting for approval', 1:'restricted',
+                     2:'denied', 3:'granted'}.get(state, state))
+            last_permission = state
+        if state != 3:
+            time.sleep(1)
+            continue
+
+        last_use = time.monotonic()
+        def keep_running():
+            nonlocal last_use
+            now = time.monotonic()
+            if needed():
+                last_use = now
+            return now - last_use < IDLE_GRACE
+
+        try:
+            started = run(keep_running=keep_running,
+                          on_start=lambda: log.info('RODE active'))
+            if started:
+                log.info('Idle; microphone released')
+            else:
+                time.sleep(1)  # A manually launched desk mic owns the audio path.
+        except Exception as exc:
+            log.warning('Cannot open the desk audio devices: %s', exc)
+            time.sleep(3)
+
+
+if __name__ == '__main__':
+    supervise()

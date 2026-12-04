@@ -1,0 +1,108 @@
+#!/opt/homebrew/opt/python@3.14/bin/python3.14
+"""Build the signed app and its per-user launch agent in build/."""
+import ctypes
+import hashlib
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / "build"
+PYTHON = Path("/opt/homebrew/opt/python@3.14")
+SPEEX = "speexdsp-1.2.1"
+SPEEX_DIGEST = "8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d"
+
+
+def speex_library(work):
+    archive = work / f"{SPEEX}.tar.gz"
+    subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location", "--retry", "2",
+                    "--output", archive, f"https://downloads.xiph.org/releases/speex/{archive.name}"],
+                   check=True)
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != SPEEX_DIGEST:
+        raise ValueError("SpeexDSP archive checksum mismatch")
+    with tarfile.open(archive) as sources:
+        sources.extractall(work, filter="data")
+    directory = work / SPEEX
+    subprocess.run(["./configure", "--disable-examples", "--disable-dependency-tracking"],
+                   cwd=directory, check=True)
+    subprocess.run(["make", "-j4", "-C", "libspeexdsp"], cwd=directory, check=True)
+    return directory / "libspeexdsp/.libs/libspeexdsp.1.dylib"
+
+
+def build_app(work):
+    bundle = work / "Desk Mic.app"
+    contents = bundle / "Contents"
+    binary = contents / "MacOS/DeskMic"
+    binary.parent.mkdir(parents=True)
+    resources = contents / "Resources"
+    shutil.copytree(ROOT / "app", resources, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copy2(ROOT / "macos/Info.plist", contents / "Info.plist")
+    frameworks = contents / "Frameworks"
+    frameworks.mkdir()
+    shutil.copy2(speex_library(work), frameworks / "libspeexdsp.1.dylib")
+
+    # Install just the locked wheel set. LiteRT's optional tooling is unused.
+    subprocess.run([sys.executable, "-m", "pip", "--isolated", "install",
+                    "--only-binary=:all:", "--no-deps", "--require-hashes", "--no-compile",
+                    "--target", resources / "audio_packages", "-r", ROOT / "requirements.lock"],
+                   check=True)
+    # NumPy also ships command-line tools; the app only uses its library.
+    shutil.rmtree(resources / "audio_packages/bin", ignore_errors=True)
+
+    framework_dir = PYTHON / "Frameworks"
+    headers = framework_dir / "Python.framework/Versions/3.14/Headers"
+    subprocess.run(["xcrun", "clang", "-O2", "-fobjc-arc", "-mmacosx-version-min=15.0",
+                    "-I", headers, "-F", framework_dir, "-framework", "Python",
+                    "-framework", "CoreAudio", "-framework", "Foundation", "-framework", "AVFoundation",
+                    ROOT / "native/main.m", ROOT / "native/demand.m", ROOT / "native/tap.m",
+                    "-o", binary], check=True)
+    subprocess.run(["codesign", "--force", "--sign", "-", bundle], check=True)
+    subprocess.run(["codesign", "--verify", "--strict", bundle], check=True)
+    return bundle
+
+
+def publish_bundle(bundle, destination):
+    if not destination.exists():
+        try:
+            bundle.rename(destination)
+            return
+        except FileExistsError:
+            pass
+    # Darwin's RENAME_SWAP leaves the previous bundle inside the temporary directory.
+    swap = ctypes.CDLL(None, use_errno=True).renamex_np
+    swap.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+    swap.restype = ctypes.c_int
+    if swap(os.fsencode(bundle), os.fsencode(destination), 2):
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), destination)
+
+
+def main():
+    BUILD.mkdir(exist_ok=True)
+    # A path without spaces is required by SpeexDSP's configure script.
+    with tempfile.TemporaryDirectory(prefix="desk-mic-") as dependencies, \
+            tempfile.TemporaryDirectory(dir=BUILD) as stage:
+        work = Path(dependencies)
+        bundle = build_app(work)
+        staged = Path(stage) / bundle.name
+        shutil.move(bundle, staged)
+        publish_bundle(staged, BUILD / bundle.name)
+        # launchd requires absolute paths for this account's GUI session.
+        with (ROOT / "macos/launch-agent.plist").open("rb") as file:
+            agent = plistlib.load(file)
+        home = Path.home()
+        agent["ProgramArguments"] = [str(home / "Applications/Desk Mic.app/Contents/MacOS/DeskMic")]
+        agent["StandardErrorPath"] = str(home / "Library/Logs/Desk Mic/startup.log")
+        plist = Path(stage) / (agent["Label"] + ".plist")
+        plist.write_bytes(plistlib.dumps(agent))
+        plist.replace(BUILD / plist.name)
+    print(BUILD / "Desk Mic.app")
+
+
+if __name__ == "__main__":
+    main()
