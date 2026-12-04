@@ -8,18 +8,16 @@ Choose **BlackHole 16ch** as the microphone in your call app. Fadergeist wakes w
 
 ## Hear the difference
 
-[Play the 46-second desk recording](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/fadergeist-demo.mp3) · [Download the lossless FLAC](docs/fadergeist-demo.flac?raw=1)
+Each clip plays the raw RØDE first and switches to Fadergeist halfway through. Both inputs captured the same moment. The quiet voice samples are matched in loudness, and each input keeps that gain across all four clips.
 
-The RØDE below the monitor and the processed call input recorded the same performance simultaneously. Listen at one volume throughout. The quiet voice clips are matched in loudness, and each channel keeps that gain for the rest of the demo.
-
-| What you’ll hear | Raw RØDE | Fadergeist |
+| Play a comparison | Fadergeist starts | Length |
 | --- | ---: | ---: |
-| “I left my coffee by the window…” with the speakers quiet | 0:00 | 0:06 |
-| The room between sentences | 0:12 | 0:17 |
-| Music playing through the desk speakers | 0:22 | 0:27 |
-| The same sentence spoken over the music | 0:32 | 0:39 |
+| [Voice with quiet speakers](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/demo/voice.mp3) | 0:06 | 12 s |
+| [Room noise between sentences](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/demo/room-noise.mp3) | 0:05 | 10 s |
+| [Music through the speakers](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/demo/music.mp3) | 0:05 | 10 s |
+| [Voice over the same music](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/demo/voice-over-music.mp3) | 0:07 | 14 s |
 
-On this take, the room noise drops **10 dB** and the music-only passage drops **51 dB** in average level (RMS). The quiet stretches contain the actual mic output. Listen to the last pair to hear how the stronger cancellation affects the voice.
+On this take, the room noise drops **10 dB** and the music-only passage drops **51 dB** in average level (RMS). Both quiet halves contain the actual microphone output.
 
 The music excerpt is “Local Forecast – Elevator” by Kevin MacLeod, played through the speakers, captured by the mic, and processed for the comparison. [Original track](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300012) · [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/)
 
