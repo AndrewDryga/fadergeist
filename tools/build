@@ -6,6 +6,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tarfile
 import tempfile
 
@@ -55,10 +56,12 @@ def build_app(work):
     # NumPy also ships command-line tools; the app only uses its library.
     shutil.rmtree(resources / "audio_packages/bin", ignore_errors=True)
 
-    framework_dir = PYTHON / "Frameworks"
-    headers = framework_dir / "Python.framework/Versions/3.14/Headers"
+    # Homebrew installs the versioned binary even when the top-level framework
+    # symlinks that ld searches with -framework Python are absent.
+    python_library = PYTHON / "Frameworks" / sysconfig.get_config_var("LDLIBRARY")
+    headers = sysconfig.get_path("include")
     subprocess.run(["xcrun", "clang", "-O2", "-fobjc-arc", "-mmacosx-version-min=15.0",
-                    "-I", headers, "-F", framework_dir, "-framework", "Python",
+                    "-I", headers, python_library,
                     "-framework", "CoreAudio", "-framework", "Foundation", "-framework", "AVFoundation",
                     ROOT / "native/main.m", ROOT / "native/demand.m", ROOT / "native/tap.m",
                     "-o", binary], check=True)
