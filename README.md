@@ -12,10 +12,10 @@ Each clip plays the raw RØDE first and switches to Fadergeist halfway through. 
 
 | Play a comparison | Fadergeist starts | Length |
 | --- | ---: | ---: |
-| [Voice with quiet speakers](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/demo/voice.mp3) | 0:06 | 12 s |
-| [Room noise between sentences](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/demo/room-noise.mp3) | 0:05 | 10 s |
-| [Music through the speakers](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/demo/music.mp3) | 0:05 | 10 s |
-| [Voice over the same music](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/demo/voice-over-music.mp3) | 0:07 | 14 s |
+| [Voice with quiet speakers](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@e9c38a7c756cf666522dfdf75c41b4ada9a8b154/docs/demo/voice.mp3) | 0:06 | 12 s |
+| [Room noise between sentences](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@e9c38a7c756cf666522dfdf75c41b4ada9a8b154/docs/demo/room-noise.mp3) | 0:05 | 10 s |
+| [Music through the speakers](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@e9c38a7c756cf666522dfdf75c41b4ada9a8b154/docs/demo/music.mp3) | 0:05 | 10 s |
+| [Voice over the same music](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@e9c38a7c756cf666522dfdf75c41b4ada9a8b154/docs/demo/voice-over-music.mp3) | 0:07 | 14 s |
 
 On this take, the room noise drops **10 dB** and the music-only passage drops **51 dB** in average level (RMS). Both quiet halves contain the actual microphone output.
 
