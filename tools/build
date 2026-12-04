@@ -41,6 +41,7 @@ def build_app(work):
     binary.parent.mkdir(parents=True)
     resources = contents / "Resources"
     shutil.copytree(ROOT / "app", resources, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copy2(ROOT / "LICENSE", resources / "DeskMic-LICENSE.txt")
     shutil.copy2(ROOT / "macos/Info.plist", contents / "Info.plist")
     frameworks = contents / "Frameworks"
     frameworks.mkdir()

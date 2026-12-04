@@ -38,3 +38,7 @@ Select **BlackHole 16ch** as the call input and allow Desk Mic's microphone and 
 - `app/` contains the signal processing and the on-demand service. `desk_noise_profile.npy` stores measured room-noise power. `models/speaker-room-bands.npz` stores the measured noise floor and speaker-to-microphone response by frequency band.
 - `app/models/` includes the DTLN-aec 256-unit model pair and Silero VAD 6.2 weights. The speech detector uses the NumPy implementation in `app/speech_detector.py`. Upstream notices accompany the models. [DTLN-aec](https://github.com/breizhn/DTLN-aec/tree/9d24e128b4f409db18227b8babb343016625921f) · [Silero VAD](https://github.com/snakers4/silero-vad) · [whisper.cpp Silero conversion](https://huggingface.co/ggml-org/whisper-vad)
 - `macos/` holds the app metadata and login-agent settings. `tools/build` verifies the SpeexDSP source archive and Python wheel hashes during the build. [SpeexDSP](https://www.speex.org/downloads/) · [BlackHole](https://github.com/ExistentialAudio/BlackHole)
+
+## License
+
+Desk Mic's original code is available under the [MIT License](LICENSE). Bundled third-party code and models retain their respective licenses.
