@@ -6,6 +6,23 @@ Fadergeist turns a desk microphone into a cleaner call mic for macOS. Keep your 
 
 Choose **BlackHole 16ch** as the microphone in your call app. Fadergeist wakes when an app reads that input and releases the physical mics about two seconds after the last reader closes. Audio processing runs on your Mac. The service keeps operational logs and never writes recordings.
 
+## Hear the difference
+
+[Play the 46-second desk recording](https://raw.githubusercontent.com/AndrewDryga/fadergeist/main/docs/fadergeist-demo.flac) · [Download the lossless FLAC](docs/fadergeist-demo.flac?raw=1)
+
+The RØDE below the monitor and the processed call input recorded the same performance simultaneously. Listen at one volume throughout. The quiet voice clips are matched in loudness, and each channel keeps that gain for the rest of the demo.
+
+| What you’ll hear | Raw RØDE | Fadergeist |
+| --- | ---: | ---: |
+| “I left my coffee by the window…” with the speakers quiet | 0:00 | 0:06 |
+| The room between sentences | 0:12 | 0:17 |
+| Music playing through the desk speakers | 0:22 | 0:27 |
+| The same sentence spoken over the music | 0:32 | 0:39 |
+
+On this take, the room noise drops **10 dB** and the music-only passage drops **51 dB** in average level (RMS). The quiet stretches contain the actual mic output. Listen to the last pair to hear how the stronger cancellation affects the voice.
+
+The music excerpt is “Local Forecast – Elevator” by Kevin MacLeod, played through the speakers, captured by the mic, and processed for the comparison. [Original track](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300012) · [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/)
+
 ## Install
 
 You’ll need an **Apple Silicon Mac running macOS 15 or later**, a mic that can open at 48 kHz, and the speakers you normally use. One mic is enough. A second mic, such as a webcam above the display, is optional.
