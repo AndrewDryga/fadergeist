@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Build Fadergeist, select the audio devices and register the per-user login agent."""
+import fcntl
+import os
+from pathlib import Path
+import platform
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+from bundle import publish_bundle
+
+ROOT = Path(__file__).resolve().parents[1]
+LABEL = "local.deskmic.ondemand"
+APP = "Fadergeist.app"
+
+
+def loaded(target):
+    return subprocess.run(["launchctl", "print", target], stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def stop_agent(target):
+    subprocess.run(["launchctl", "bootout", target], check=True)
+    until = time.monotonic() + 10
+    while loaded(target):
+        if time.monotonic() > until:
+            raise RuntimeError(f"Timed out waiting for {target} to exit.")
+        time.sleep(.1)
+
+
+def register(bundle, plist, home, domain):
+    apps = home / "Applications"
+    agents = home / "Library/LaunchAgents"
+    for path in (apps, agents, home / "Library/Logs/Fadergeist"):
+        path.mkdir(parents=True, exist_ok=True)
+    label = plistlib.loads(plist.read_bytes())["Label"]
+    target = f"{domain}/{label}"
+    app = apps / bundle.name
+    agent = agents / f"{label}.plist"
+    bootstrap = ["launchctl", "bootstrap", domain, str(agent)]
+
+    with tempfile.TemporaryDirectory(dir=apps) as stage_app, tempfile.TemporaryDirectory(dir=agents) as stage_plist:
+        staged = Path(stage_app) / app.name
+        subprocess.run(["ditto", bundle, staged], check=True)
+        subprocess.run(["codesign", "--verify", "--strict", staged], check=True)
+        new_plist = Path(stage_plist) / agent.name
+        shutil.copy2(plist, new_plist)
+        old_plist = Path(stage_plist) / "previous.plist"
+        if agent.exists():
+            shutil.copy2(agent, old_plist)
+        running = loaded(target)
+        if running and not old_plist.exists():
+            raise RuntimeError(f"Loaded service has no matching agent at {agent}.")
+        if running:
+            stop_agent(target)
+        swapped = False
+        try:
+            publish_bundle(staged, app)
+            swapped = True
+            new_plist.replace(agent)
+            subprocess.run(bootstrap, check=True)
+        except BaseException:
+            if loaded(target):
+                stop_agent(target)
+            if swapped:
+                if staged.exists():
+                    publish_bundle(staged, app)
+                else:
+                    app.rename(staged)
+            if old_plist.exists():
+                old_plist.replace(agent)
+            else:
+                agent.unlink(missing_ok=True)
+            if running:
+                subprocess.run(bootstrap, check=True)
+            raise
+
+
+def main():
+    if platform.system() != "Darwin" or platform.machine() != "arm64" or int(platform.mac_ver()[0].split(".")[0]) < 15:
+        sys.exit("Fadergeist requires an Apple Silicon Mac running macOS 15 or later. Use a native arm64 terminal.")
+    if os.getuid() == 0:
+        sys.exit("Run ./tools/install from your Mac login account.")
+    if not Path("/opt/homebrew/opt/python@3.14/bin/python3.14").is_file():
+        sys.exit("Install Python with: brew install python@3.14")
+    home = Path.home()
+    support = home / "Library/Application Support/Fadergeist"
+    support.mkdir(parents=True, exist_ok=True)
+    with (support / "install.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit("Another Fadergeist installation is running.")
+        subprocess.run([ROOT / "tools/build"], check=True)
+        bundle = ROOT / "build" / APP
+        configure = [bundle / "Contents/MacOS/Fadergeist", "--configure"]
+        if not (support / "devices.json").exists() or subprocess.run(configure + ["--check"]).returncode:
+            subprocess.run(configure, check=True)
+        register(bundle, ROOT / "build" / f"{LABEL}.plist", home, f"gui/{os.getuid()}")
+    print("\nFadergeist is installed. Select BlackHole 16ch as the microphone in your call app.")
+    print("Keep your physical speakers selected as the output. Open the call app's mic test to start.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"Installation failed: {exc}")

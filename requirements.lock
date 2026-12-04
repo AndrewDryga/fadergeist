@@ -1,5 +1,5 @@
 # Wheels used on Apple Silicon, macOS 15+, CPython 3.14.
-# Desk Mic uses the LiteRT interpreter and pins its runtime imports here.
+# Fadergeist uses the LiteRT interpreter and pins its runtime imports here.
 ai-edge-litert==2.4.1 --hash=sha256:1c3c9300efe43ad7ea27341650b209f1182471990aed32d69d85323d9467a9ba
 cffi==2.1.1 --hash=sha256:661c298b4821edebead0c91edd2b00374d67ad7c5a1f7a91d4442633b79d6a72
 numpy==2.5.1 --hash=sha256:efd736408cc97c79b9e6917338dfc8f06013b2274f992e96b1d9a81a71e2a2c2

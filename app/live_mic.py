@@ -64,7 +64,12 @@ def run():
     except BlockingIOError:
         print('The processed mic is already running.')
         return
-    device = ('RØDE VideoMic NTG', 'BlackHole 16ch')
+    from devices import SINK, device_index, read_settings
+    config = read_settings()
+    if config is None:
+        raise ValueError('Select a microphone with ./tools/configure.')
+    devices = sd.query_devices()
+    device = (device_index(devices, config['microphone'], 'input'), device_index(devices, SINK, 'output'))
     processor = RoomFilter()
     def callback(indata, outdata, frames, timing, status):
         result = processor.process(indata[:, 0])
@@ -72,7 +77,7 @@ def run():
         outdata[:, 1] = result
     with sd.Stream(device=device, samplerate=RATE, channels=(1,2), blocksize=HOP,
                    latency='low', callback=callback) as stream:
-        print('Processed RØDE is running. Choose BlackHole 16ch as the microphone in your call app.')
+        print('Processed microphone is running. Choose BlackHole 16ch as the microphone in your call app.')
         print('Press Control-C to stop.', flush=True)
         while stream.active:
             sd.sleep(250)

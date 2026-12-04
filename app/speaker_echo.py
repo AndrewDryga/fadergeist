@@ -8,9 +8,9 @@ import numpy as np
 from live_mic import RATE, HOP
 from dsp import Canceller
 
-log = logging.getLogger('Desk Mic')
+log = logging.getLogger('Fadergeist')
 native = ct.CDLL(None)
-native.deskEchoStart.argtypes = []
+native.deskEchoStart.argtypes = [ct.c_char_p]
 native.deskEchoStart.restype = ct.c_int
 native.deskEchoStop.argtypes = []
 native.deskEchoStop.restype = None
@@ -77,7 +77,8 @@ class EchoPath:
 
 
 class SpeakerEcho:
-    def __init__(self):
+    def __init__(self, speakers):
+        self.speakers = speakers
         self.active=False
         self.announced=False
         self.common=np.zeros((HOP,2),np.float32)
@@ -85,14 +86,14 @@ class SpeakerEcho:
         self.neural=None
 
     def __enter__(self):
-        status=native.deskEchoStart()
+        status=native.deskEchoStart(self.speakers.encode('utf-8'))
         if status:
-            log.warning('Speaker reference unavailable (%s); continuing with the RØDE',status)
+            log.warning('Speaker reference unavailable (%s); continuing with microphone processing',status)
             return self
         self.active=True
         try:
             # Core Audio tap timing measured on this speaker and microphone.
-            self.path = EchoPath(-.003, 'RODE')
+            self.path = EchoPath(-.003, 'microphone')
         except Exception:
             self.__exit__(None,None,None)
             raise
@@ -102,7 +103,7 @@ class SpeakerEcho:
             log.info('Reference-conditioned voice filter ready')
         except Exception:
             log.exception('Cannot initialize the voice filter; using linear echo cancellation')
-        log.info('Speaker reference opened for Audioengine 2+')
+        log.info('Speaker reference opened for %s', self.speakers)
         return self
 
     def __exit__(self,*_):

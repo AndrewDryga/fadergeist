@@ -1,13 +1,14 @@
-"""Open the RØDE only while another process reads BlackHole."""
+"""Open the selected microphone only while another process reads BlackHole."""
 import ctypes
 import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import time
 
-log = logging.getLogger('Desk Mic')
+log = logging.getLogger('Fadergeist')
 log.setLevel(logging.INFO)
-logfile = Path.home() / 'Library' / 'Logs' / 'Desk Mic' / 'service.log'
+logfile = Path.home() / 'Library' / 'Logs' / 'Fadergeist' / 'service.log'
+logfile.parent.mkdir(parents=True, exist_ok=True)
 handler = RotatingFileHandler(logfile, maxBytes=262144, backupCount=1)
 handler.setFormatter(logging.Formatter('%(asctime)s %(message)s'))
 log.addHandler(handler)
@@ -49,7 +50,7 @@ def supervise():
 
         try:
             started = run(keep_running=keep_running,
-                          on_start=lambda: log.info('RODE active'))
+                          on_start=lambda: log.info('Microphone active'))
             if started:
                 log.info('Idle; microphone released')
             else:

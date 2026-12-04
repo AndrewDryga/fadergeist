@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+app="$HOME/Applications/Fadergeist.app"
+if [ ! -x "$app/Contents/MacOS/Fadergeist" ]; then
+    app="$repo/build/Fadergeist.app"
+fi
+if [ ! -x "$app/Contents/MacOS/Fadergeist" ]; then
+    echo 'Run ./tools/install first.' >&2
+    exit 1
+fi
+exec "$app/Contents/MacOS/Fadergeist" --configure "$@"

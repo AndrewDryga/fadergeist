@@ -1,12 +1,12 @@
-"""Send one RØDE voice channel to BlackHole on the Core Audio capture timeline."""
+"""Send the primary voice channel to BlackHole on the Core Audio capture timeline."""
 from collections import deque
 from contextlib import ExitStack
 import fcntl
 import logging
-from pathlib import Path
 import sys
 
 from live_mic import HOP, RATE, SIZE, RoomFilter
+from devices import LEGACY, SUPPORT, SINK, device_index, read_settings
 from aux_room import RoomTailGuide
 from desk_noise import DeskNoiseFilter
 from speaker_echo import SpeakerEcho
@@ -54,13 +54,22 @@ class TimedInput:
         return np.sum(samples[base[:, None] + TAPS] * coeff, axis=1)
 
 def run(keep_running=lambda: True, on_start=lambda: None):
-    lock = (Path.home() / 'Library' / 'Application Support' / 'Desk Mic' / 'mic.lock').open('a')
+    config = read_settings()
+    if config is None:
+        raise ValueError('Select your microphone and speakers with ./tools/configure.')
+    lock_dir = LEGACY if LEGACY.is_dir() else SUPPORT
+    with (lock_dir / 'mic.lock').open('a') as lock:
+        return run_session(lock, config, keep_running, on_start)
+
+
+def run_session(lock, config, keep_running, on_start):
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         print('A desk mic launcher is running. Stop it with Control-C before switching.')
         return
-    rode = TimedInput(RATE)
+    devices = sd.query_devices()
+    primary = TimedInput(RATE)
     camera = TimedInput(16000)
     guide = None
     room = RoomFilter()
@@ -72,7 +81,7 @@ def run(keep_running=lambda: True, on_start=lambda: None):
     def render(out, frames, timing, status):
         nonlocal guide, finish
         times = timing.outputBufferDacTime - BUFFER_TIME + offsets
-        samples = rode.read(times)
+        samples = primary.read(times)
         if samples is None:
             out.fill(0)
             return
@@ -87,39 +96,38 @@ def run(keep_running=lambda: True, on_start=lambda: None):
                     result = guide.process(result, source, times, latency, echo.playback_active)
             except Exception:
                 guide = None
-                logging.getLogger('Desk Mic').exception('Webcam guide stopped; continuing with the RØDE')
+                logging.getLogger('Fadergeist').exception('Webcam guide stopped; continuing with the main microphone')
         if finish is not None:
             try:
                 result = finish.process(result, echo.active and echo.playback_active, source, echo.common)
             except Exception:
                 finish = None
-                logging.getLogger('Desk Mic').exception('Voice finishing stopped; using the previous voice path')
+                logging.getLogger('Fadergeist').exception('Voice finishing stopped; using the previous voice path')
         out[:] = result[:, None]
 
     with ExitStack() as stack:
-        mic = stack.enter_context(sd.InputStream(device='RØDE VideoMic NTG', samplerate=RATE,
-            channels=1, latency='low', blocksize=HOP, callback=rode.capture))
-        echo = stack.enter_context(SpeakerEcho())
+        mic = stack.enter_context(sd.InputStream(device=device_index(devices, config['microphone'], 'input'), samplerate=RATE,
+            channels=1, latency='low', blocksize=HOP, callback=primary.capture))
+        echo = stack.enter_context(SpeakerEcho(config['speakers']))
         try:
             from voice_finish import VoiceFinish
             finish = VoiceFinish()
             stack.callback(finish.close)
-            logging.getLogger('Desk Mic').info('Quiet-voice reflection control, voice EQ and playback pause suppression ready')
+            logging.getLogger('Fadergeist').info('Quiet-voice reflection control, voice EQ and playback pause suppression ready')
         except Exception:
-            logging.getLogger('Desk Mic').exception('Cannot initialize voice finishing; using the previous voice path')
-        sink = stack.enter_context(sd.OutputStream(device='BlackHole 16ch', samplerate=RATE,
+            logging.getLogger('Fadergeist').exception('Cannot initialize voice finishing; using the previous voice path')
+        sink = stack.enter_context(sd.OutputStream(device=device_index(devices, SINK, 'output'), samplerate=RATE,
             channels=2, latency='low', blocksize=HOP, callback=render))
-        print('Desk Mic is using the RØDE. Choose BlackHole 16ch as your microphone.', flush=True)
+        print(f"Using {config['microphone']}. Choose {SINK} as your microphone.", flush=True)
         on_start()
-        disabled = Path.home() / 'Library' / 'Application Support' / 'Desk Mic' / 'rode-only'
-        if not disabled.exists():
+        if config.get('guide'):
             try:
-                camera_stream = stack.enter_context(sd.InputStream(device='Razer Kiyo Pro Ultra',
+                camera_stream = stack.enter_context(sd.InputStream(device=device_index(devices, config['guide'], 'input'),
                     samplerate=16000, channels=1, latency='low', blocksize=128, callback=camera.capture))
-                guide = RoomTailGuide(rode, camera)
-                logging.getLogger('Desk Mic').info('Webcam room-tail detector ready')
+                guide = RoomTailGuide(primary, camera)
+                logging.getLogger('Fadergeist').info('Webcam room-tail detector ready')
             except (ValueError, sd.PortAudioError) as exc:
-                logging.getLogger('Desk Mic').info('Webcam guide unavailable; using the RØDE: %s', exc)
+                logging.getLogger('Fadergeist').info('Webcam guide unavailable; using the main microphone: %s', exc)
         while mic.active and sink.active:
             if not keep_running():
                 return True

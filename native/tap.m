@@ -28,17 +28,26 @@ static NSString *textProperty(AudioObjectID id, AudioObjectPropertySelector sel)
     if (!property(id,sel,&value,sizeof(value))) return nil;
     return CFBridgingRelease(value);
 }
-static NSString *speakerUID(void) {
+static NSString *speakerUID(NSString *name) {
     AudioObjectPropertyAddress a = address(kAudioHardwarePropertyDevices);
     UInt32 n=0; if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject,&a,0,NULL,&n)) return nil;
     NSMutableData *buf=[NSMutableData dataWithLength:n];
     if (AudioObjectGetPropertyData(kAudioObjectSystemObject,&a,0,NULL,&n,buf.mutableBytes)) return nil;
     const AudioObjectID *ids=buf.bytes;
     for (UInt32 i=0;i<n/sizeof(*ids);i++) {
-        if ([textProperty(ids[i],kAudioObjectPropertyName) isEqualToString:@"Audioengine 2+"])
+        if (![textProperty(ids[i],kAudioObjectPropertyName) isEqualToString:name]) continue;
+        AudioObjectPropertyAddress streams = {kAudioDevicePropertyStreams,
+            kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain};
+        UInt32 size = 0;
+        if (!AudioObjectGetPropertyDataSize(ids[i], &streams, 0, NULL, &size) && size > 0)
             return textProperty(ids[i],kAudioDevicePropertyDeviceUID);
     }
     return nil;
+}
+int deskSpeakerAvailable(const char *speakerName) {
+    @autoreleasepool {
+        return speakerUID([NSString stringWithUTF8String:speakerName]) != nil;
+    }
 }
 static OSStatus receive(AudioDeviceID dev,const AudioTimeStamp *now,const AudioBufferList *in,
                         const AudioTimeStamp *inputTime,AudioBufferList *out,
@@ -69,12 +78,12 @@ void deskEchoStop(void) {
     if (tap) {AudioHardwareDestroyProcessTap(tap);tap=0;}
     pthread_mutex_lock(&guard);memset(ring,0,sizeof(ring));pthread_mutex_unlock(&guard);
 }
-int deskEchoStart(void) {
+int deskEchoStart(const char *speakerName) {
     @autoreleasepool {
         if(io) return 0;
-        NSString *uid=speakerUID(); if(!uid) return -1;
+        NSString *uid=speakerUID([NSString stringWithUTF8String:speakerName]); if(!uid) return -1;
         CATapDescription *desc=[[CATapDescription alloc] initExcludingProcesses:@[] andDeviceUID:uid withStream:0];
-        desc.name=@"Desk Mic speaker reference";
+        desc.name=@"Fadergeist speaker reference";
         desc.privateTap=YES;desc.muteBehavior=CATapUnmuted;
         OSStatus err=AudioHardwareCreateProcessTap(desc,&tap);
         if(err) {deskEchoStop();return err;}
@@ -85,7 +94,7 @@ int deskEchoStart(void) {
         inputRate=fmt.mSampleRate;
         mach_timebase_info_data_t info; mach_timebase_info(&info);
         secondsPerTick=(double)info.numer/info.denom/1e9;
-        NSDictionary *config=@{ @kAudioAggregateDeviceNameKey:@"Desk Mic speaker reference",
+        NSDictionary *config=@{ @kAudioAggregateDeviceNameKey:@"Fadergeist speaker reference",
            @kAudioAggregateDeviceUIDKey:NSUUID.UUID.UUIDString, @kAudioAggregateDeviceIsPrivateKey:@YES,
            @kAudioAggregateDeviceTapAutoStartKey:@YES,
            @kAudioAggregateDeviceTapListKey:@[@{ @kAudioSubTapUIDKey:desc.UUID.UUIDString,
