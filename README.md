@@ -8,7 +8,7 @@ Choose **BlackHole 16ch** as the microphone in your call app. Fadergeist wakes w
 
 ## Hear the difference
 
-[Play the 46-second desk recording](https://raw.githubusercontent.com/AndrewDryga/fadergeist/main/docs/fadergeist-demo.flac) · [Download the lossless FLAC](docs/fadergeist-demo.flac?raw=1)
+[Play the 46-second desk recording](https://cdn.jsdelivr.net/gh/AndrewDryga/fadergeist@main/docs/fadergeist-demo.mp3) · [Download the lossless FLAC](docs/fadergeist-demo.flac?raw=1)
 
 The RØDE below the monitor and the processed call input recorded the same performance simultaneously. Listen at one volume throughout. The quiet voice clips are matched in loudness, and each channel keeps that gain for the rest of the demo.
 
