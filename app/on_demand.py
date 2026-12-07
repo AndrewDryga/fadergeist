@@ -13,7 +13,7 @@ handler = RotatingFileHandler(logfile, maxBytes=262144, backupCount=1)
 handler.setFormatter(logging.Formatter('%(asctime)s %(message)s'))
 log.addHandler(handler)
 
-from combined_mic import run
+from devices import SINK, read_settings
 from recovery import RESTART, RecoveryMonitor
 
 native = ctypes.CDLL(None)
@@ -27,7 +27,34 @@ snapshot.restype = ctypes.c_uint64
 IDLE_GRACE = 2.0
 
 
+available = native.deskDeviceAvailable
+available.argtypes = [ctypes.c_char_p, ctypes.c_int]
+available.restype = ctypes.c_int
+wait_for_change = native.deskWaitForDevices
+wait_for_change.argtypes = []
+wait_for_change.restype = None
+
+
+def wait_for_dock():
+    previous = None
+    while True:
+        config = read_settings()
+        if config is None:
+            reason = 'device setup'
+        elif not available(config['microphone'].encode(), 1):
+            reason = config['microphone']
+        elif not available(SINK.encode(), 0):
+            reason = SINK
+        else:
+            return
+        if reason != previous:
+            log.info('Standby: waiting for %s', reason)
+            previous = reason
+        wait_for_change()
+
+
 def supervise(monitor):
+    from combined_mic import run
     log.info('Waiting for a BlackHole input client')
     last_permission = None
     while True:
@@ -67,6 +94,7 @@ def supervise(monitor):
 
 
 if __name__ == '__main__':
+    wait_for_dock()
     with RecoveryMonitor(snapshot) as monitor:
         try:
             status = supervise(monitor)

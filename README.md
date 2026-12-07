@@ -4,7 +4,7 @@ Fadergeist turns a desk microphone into a cleaner call mic for macOS. Keep your 
 
 <p align="center"><img src="docs/fadergeist.webp" alt="A headphone-wearing ghost riding a fader on a mixing desk" width="460"></p>
 
-Choose **BlackHole 16ch** as the microphone in your call app. Fadergeist wakes when an app reads that input and releases the physical mics about two seconds after the last reader closes. The background service refreshes its audio host after wake, audio-device changes, or stalled streams so a reconnected USB hub can recover automatically. Audio processing runs on your Mac. The service keeps operational logs and never writes recordings.
+Choose **BlackHole 16ch** as the microphone in your call app. Fadergeist wakes when an app reads that input and releases the physical mics about two seconds after the last reader closes. The background service refreshes its audio host after wake, audio-device changes, or stalled streams so a reconnected USB hub can recover automatically. When you undock, the service waits for the configured voice mic and BlackHole with the audio streams closed. Reconnecting makes the mic available again, and an open call resumes automatically. Audio processing runs on your Mac. The service keeps operational logs and never writes recordings.
 
 ## Hear the difference
 

@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from pathlib import Path
 import sys
 import importlib.util
@@ -59,10 +60,12 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(RestartAudioHost, stalled):
                 health.check()
 
-    def test_failed_stream_open_exits_instead_of_retrying_stale_handles(self):
+    @contextmanager
+    def supervisor(self):
         native = SimpleNamespace(deskMicNeeded=Mock(return_value=1),
                                  deskMicPermission=Mock(return_value=3),
-                                 deskAudioDevices=Mock(return_value=1))
+                                 deskAudioDevices=Mock(return_value=1),
+                                 deskDeviceAvailable=Mock(), deskWaitForDevices=Mock())
         run = Mock(side_effect=RuntimeError('Internal PortAudio error'))
         entry = Path(__file__).resolve().parents[1] / 'app/on_demand.py'
         spec = importlib.util.spec_from_file_location('test_supervisor', entry)
@@ -73,10 +76,28 @@ class RecoveryTests(unittest.TestCase):
                 patch.dict(sys.modules, {'combined_mic': SimpleNamespace(run=run)}):
             try:
                 spec.loader.exec_module(module)
-                self.assertEqual(module.supervise(Mock()), RESTART)
-                run.assert_called_once()
+                yield module, run
             finally:
                 handler = getattr(module, 'handler', None)
                 if handler is not None:
                     logging.getLogger('Fadergeist').removeHandler(handler)
                     handler.close()
+
+    def test_failed_stream_open_exits_instead_of_retrying_stale_handles(self):
+        with self.supervisor() as (module, run):
+            self.assertEqual(module.supervise(Mock()), RESTART)
+            run.assert_called_once()
+
+    def test_standby_waits_for_primary_mic_and_sink_even_with_a_call_open(self):
+        with self.supervisor() as (module, run):
+            module.read_settings = Mock(return_value={'microphone': 'USB mic', 'guide': 'Optional webcam'})
+            module.available.side_effect = [False, True, False, True, True]
+            module.wait_for_dock()
+            self.assertEqual(module.available.call_args_list, [
+                ((b'USB mic', 1),), ((b'USB mic', 1),), ((b'BlackHole 16ch', 0),),
+                ((b'USB mic', 1),), ((b'BlackHole 16ch', 0),),
+            ])
+            self.assertEqual(module.wait_for_change.call_count, 2)
+            module.permission.assert_not_called()
+            module.needed.assert_not_called()
+            run.assert_not_called()
