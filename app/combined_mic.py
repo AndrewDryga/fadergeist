@@ -10,6 +10,7 @@ from devices import LEGACY, SUPPORT, SINK, device_index, read_settings
 from aux_room import RoomTailGuide
 from desk_noise import DeskNoiseFilter
 from speaker_echo import SpeakerEcho
+from recovery import StreamHealth
 import numpy as np
 import sounddevice as sd
 
@@ -23,11 +24,14 @@ kernel = np.sinc(TAPS - fractions) * np.sinc((TAPS - fractions) / 8)
 SINC = kernel / kernel.sum(axis=1, keepdims=True)
 class TimedInput:
     """Each immutable block starts at the ADC time of its first sample."""
-    def __init__(self, rate):
+    def __init__(self, rate, health=None):
+        self.health = health
         self.rate = rate
         self.blocks = deque(maxlen=32)
 
     def capture(self, data, frames, timing, status):
+        if self.health is not None:
+            self.health.touch('microphone')
         self.blocks.append((timing.inputBufferAdcTime, data[:, 0].copy()))
 
     def read(self, times):
@@ -69,7 +73,8 @@ def run_session(lock, config, keep_running, on_start):
         print('A desk mic launcher is running. Stop it with Control-C before switching.')
         return
     devices = sd.query_devices()
-    primary = TimedInput(RATE)
+    health = StreamHealth()
+    primary = TimedInput(RATE, health)
     camera = TimedInput(16000)
     guide = None
     room = RoomFilter()
@@ -80,11 +85,13 @@ def run_session(lock, config, keep_running, on_start):
 
     def render(out, frames, timing, status):
         nonlocal guide, finish
+        health.touch('output')
         times = timing.outputBufferDacTime - BUFFER_TIME + offsets
         samples = primary.read(times)
         if samples is None:
             out.fill(0)
             return
+        health.touch('aligned audio')
         source = samples
         samples = echo.process(source, times[0])
         voice = room.process(samples, detail=echo.detail, input_gain=VOICE_GAIN)
@@ -129,10 +136,11 @@ def run_session(lock, config, keep_running, on_start):
             except (ValueError, sd.PortAudioError) as exc:
                 logging.getLogger('Fadergeist').info('Webcam guide unavailable; using the main microphone: %s', exc)
         while mic.active and sink.active:
+            health.check()
             if not keep_running():
                 return True
             sd.sleep(250)
-        raise RuntimeError('An audio device stopped. Reconnect it and restart this launcher.')
+        raise RuntimeError('An audio device stopped.')
 
 if __name__ == '__main__':
     try:

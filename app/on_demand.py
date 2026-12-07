@@ -14,19 +14,24 @@ handler.setFormatter(logging.Formatter('%(asctime)s %(message)s'))
 log.addHandler(handler)
 
 from combined_mic import run
+from recovery import RESTART, RecoveryMonitor
 
 native = ctypes.CDLL(None)
 needed = native.deskMicNeeded
 permission = native.deskMicPermission
 needed.argtypes = permission.argtypes = []
 needed.restype = permission.restype = ctypes.c_int
+snapshot = native.deskAudioDevices
+snapshot.argtypes = []
+snapshot.restype = ctypes.c_uint64
 IDLE_GRACE = 2.0
 
 
-def supervise():
+def supervise(monitor):
     log.info('Waiting for a BlackHole input client')
     last_permission = None
     while True:
+        monitor.beat()
         if not needed():
             time.sleep(.3)
             continue
@@ -43,6 +48,7 @@ def supervise():
         last_use = time.monotonic()
         def keep_running():
             nonlocal last_use
+            monitor.beat()
             now = time.monotonic()
             if needed():
                 last_use = now
@@ -56,9 +62,15 @@ def supervise():
             else:
                 time.sleep(1)  # A manually launched desk mic owns the audio path.
         except Exception as exc:
-            log.warning('Cannot open the desk audio devices: %s', exc)
-            time.sleep(3)
+            log.warning('Audio session stopped: %s; restarting audio host', exc)
+            return RESTART
 
 
 if __name__ == '__main__':
-    supervise()
+    with RecoveryMonitor(snapshot) as monitor:
+        try:
+            status = supervise(monitor)
+        except Exception as exc:
+            log.warning('Audio host stopped: %s; restarting', exc)
+            status = RESTART
+    raise SystemExit(status)

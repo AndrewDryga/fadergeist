@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <CoreAudio/CoreAudio.h>
 #include <unistd.h>
+#include <stdint.h>
 
 // macOS 15 Core Audio process properties. Only active input clients count.
 static AudioObjectPropertyAddress addr(AudioObjectPropertySelector key, AudioObjectPropertyScope scope) {
@@ -26,6 +27,24 @@ static NSString *stringValue(AudioObjectID obj, AudioObjectPropertySelector key)
     AudioObjectPropertyAddress property = addr(key, kAudioObjectPropertyScopeGlobal);
     if (AudioObjectGetPropertyData(obj, &property, 0, NULL, &size, &ref)) return nil;
     return CFBridgingRelease(ref);
+}
+// PortAudio caches device handles at initialization. A physical topology change
+// requires a fresh host. Our own temporary tap must not trigger that restart.
+uint64_t deskAudioDevices(void) {
+    @autoreleasepool {
+        NSData *list = objects(kAudioObjectSystemObject,
+            addr(kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal));
+        const AudioObjectID *devices = list.bytes;
+        uint64_t hash = UINT64_C(14695981039346656037);
+        for (NSUInteger i = 0; i < list.length / sizeof(*devices); i++) {
+            NSString *name = stringValue(devices[i], kAudioObjectPropertyName);
+            if ([name isEqualToString:@"Fadergeist speaker reference"] ||
+                [name isEqualToString:@"Desk Mic speaker reference"]) continue;
+            hash ^= devices[i];
+            hash *= UINT64_C(1099511628211);
+        }
+        return hash;
+    }
 }
 int deskMicNeeded(void) {
     @autoreleasepool {
